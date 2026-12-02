@@ -129,6 +129,8 @@ func setupError(err error) error {
 		return cli.Exit("keycell: "+identity.ErrExists.Error(), 1)
 	case errors.Is(err, identity.ErrWrongPassphrase):
 		return cli.Exit("keycell: wrong passphrase", 1)
+	case errors.Is(err, identity.ErrBusy):
+		return cli.Exit("keycell: another keycell command is changing the identity, try again", 1)
 	}
 	return cli.Exit("keycell: "+err.Error(), 1)
 }

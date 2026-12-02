@@ -141,10 +141,9 @@ func fromInfo(info protocol.SecretInfo) Secret {
 	}
 }
 
-// Unlock entsperrt den Daemon mit einer Identity (32 Byte, siehe
-// LoadIdentity) und der konfigurierten Auto-Lock-Dauer. Bei bereits
-// entsperrtem Daemon passiert nichts. Die Identity wird nach dem Senden
-// genullt.
+// Unlock entsperrt den Daemon mit einer Identity (siehe LoadIdentity)
+// und der konfigurierten Auto-Lock-Dauer. Bei bereits entsperrtem Daemon
+// passiert nichts. Die Identity wird nach dem Senden genullt.
 func (c *Client) Unlock(ctx context.Context, identity []byte) error {
 	return c.unlock(ctx, identity, nil)
 }
@@ -179,7 +178,8 @@ func (c *Client) Status(ctx context.Context) (Status, error) {
 	return st, nil
 }
 
-// LoadIdentity liest eine Identity-Datei und liefert die rohen 32 Byte.
+// LoadIdentity liest eine Identity-Datei und liefert ihre age-Secret-Keys,
+// einen pro Zeile.
 // Eine passphrase-verschlüsselte Datei (identity.age) braucht die
 // Passphrase; eine unverschlüsselte ignoriert sie. Falsche Passphrase:
 // ErrInvalidArgument. Passphrase und Zwischenpuffer werden genullt.

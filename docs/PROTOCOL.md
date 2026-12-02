@@ -46,7 +46,7 @@ Params: none. Always allowed, also while locked.
 
 ### `unlock`
 
-Params: `identity` (base64 of the age X25519 identity, i.e. the `AGE-SECRET-KEY-1...` line), `for` (optional, seconds until auto-lock; `0` disables auto-lock for this session; absent means the daemon's configured default).
+Params: `identity` (base64 of the age identity: one or more secret keys, one per line, `AGE-SECRET-KEY-PQ-1...` or the older `AGE-SECRET-KEY-1...`; the vault is encrypted to the first, every key decrypts), `for` (optional, seconds until auto-lock; `0` disables auto-lock for this session; absent means the daemon's configured default).
 
 The client decrypts `identity.age` itself and hands over the plaintext identity; the daemon never sees a passphrase (ADR 0007). Unlocking an already unlocked daemon replaces the identity and restarts the auto-lock timer.
 

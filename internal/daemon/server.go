@@ -307,7 +307,7 @@ func (s *Server) toError(err error) *protocol.Error {
 	case errors.Is(err, ErrInvalidArgument):
 		return protocol.Errorf(protocol.CodeInvalidArgument, "%s", strings.TrimPrefix(err.Error(), ErrInvalidArgument.Error()+": "))
 	case errors.Is(err, identity.ErrMalformed):
-		return protocol.Errorf(protocol.CodeInvalidArgument, "identity is not an age X25519 secret key")
+		return protocol.Errorf(protocol.CodeInvalidArgument, "identity is not a list of age secret keys")
 	case errors.Is(err, vault.ErrWrongIdentity):
 		return protocol.Errorf(protocol.CodeInvalidArgument, "identity does not open the vault")
 	case errors.Is(err, fs.ErrNotExist):

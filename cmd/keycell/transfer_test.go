@@ -44,7 +44,7 @@ func TestExportMatchesVaultFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := vault.Read(filepath.Join(d.dataDir, vault.File), id)
+	v, err := vault.Read(filepath.Join(d.dataDir, vault.File), id.Identities()...)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,12 +3,11 @@ package daemon
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"testing"
 	"time"
-
-	"filippo.io/age"
 
 	"github.com/alexjoedt/keycell/internal/identity"
 )
@@ -71,8 +70,12 @@ func TestUnlockLock(t *testing.T) {
 	if locked, at := s.Status(); locked || !at.IsZero() {
 		t.Fatalf("status locked=%v locksAt=%v", locked, at)
 	}
-	err := s.With(func(id *age.X25519Identity) error {
-		if id.String() != string(want) {
+	wantKeys, err := identity.Parse(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = s.With(func(id *identity.Keys) error {
+		if fmt.Sprint(id.Recipient()) != fmt.Sprint(wantKeys.Recipient()) {
 			t.Fatal("With got a different identity")
 		}
 		return nil
@@ -88,7 +91,7 @@ func TestUnlockLock(t *testing.T) {
 	if locked, _ := s.Status(); !locked {
 		t.Fatal("not locked")
 	}
-	if err := s.With(func(*age.X25519Identity) error { return nil }); !errors.Is(err, ErrLocked) {
+	if err := s.With(func(*identity.Keys) error { return nil }); !errors.Is(err, ErrLocked) {
 		t.Fatalf("got %v, want ErrLocked", err)
 	}
 	s.Lock(LockManual)
@@ -116,7 +119,7 @@ func TestLockWaitsForRequest(t *testing.T) {
 	inside, release := make(chan struct{}), make(chan struct{})
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		_ = s.With(func(id *age.X25519Identity) error {
+		_ = s.With(func(id *identity.Keys) error {
 			close(inside)
 			<-release
 			if id == nil || s.id == nil {
@@ -151,7 +154,7 @@ func TestAutoLock(t *testing.T) {
 		if want := clock.now.Add(8 * time.Hour); !at.Equal(want) || clock.delay != 8*time.Hour {
 			t.Fatalf("locks_at %v delay %v", at, clock.delay)
 		}
-		if err := s.With(func(*age.X25519Identity) error { return nil }); err != nil {
+		if err := s.With(func(*identity.Keys) error { return nil }); err != nil {
 			t.Fatal(err)
 		}
 		if _, after := s.Status(); !after.Equal(at) {

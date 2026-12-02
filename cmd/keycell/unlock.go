@@ -50,7 +50,11 @@ func (a *app) unlock(ctx context.Context, cmd *cli.Command) error {
 		return nil
 	}
 
+	legacy := false
 	send := func(id []byte) error {
+		if k, err := identity.Parse(id); err == nil && !k.PostQuantum() {
+			legacy = true
+		}
 		if dur != nil {
 			return c.UnlockFor(ctx, id, *dur)
 		}
@@ -85,5 +89,8 @@ func (a *app) unlock(ctx context.Context, cmd *cli.Command) error {
 		return exitError(err)
 	}
 	fmt.Fprintln(a.stdout, lockState(st, time.Now()))
+	if legacy {
+		fmt.Fprintln(a.stderr, legacyHint)
+	}
 	return nil
 }

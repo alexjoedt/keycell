@@ -11,8 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"filippo.io/age"
-
+	"github.com/alexjoedt/keycell/internal/identity"
 	"github.com/alexjoedt/keycell/internal/vault"
 )
 
@@ -62,7 +61,7 @@ func NewStore(path string, s *Session, log *slog.Logger) *Store {
 // copy left in memory; the caller clears it after use.
 func (st *Store) Get(name string) (*Secret, error) {
 	var out *Secret
-	err := st.session.With(func(id *age.X25519Identity) error {
+	err := st.session.With(func(id *identity.Keys) error {
 		if err := vault.ValidateName(name); err != nil {
 			return invalid(err)
 		}
@@ -85,7 +84,7 @@ func (st *Store) Get(name string) (*Secret, error) {
 // List returns the metadata of every secret matching f, sorted by name.
 func (st *Store) List(f Filter) ([]Secret, error) {
 	var out []Secret
-	err := st.session.With(func(id *age.X25519Identity) error {
+	err := st.session.With(func(id *identity.Keys) error {
 		if f.Kind != "" {
 			if err := vault.ValidateKind(f.Kind); err != nil {
 				return invalid(err)
@@ -148,7 +147,7 @@ func (st *Store) Delete(name string) error {
 func (st *Store) write(modify func(v *vault.Vault) error) error {
 	st.writeMu.Lock()
 	defer st.writeMu.Unlock()
-	return st.session.With(func(id *age.X25519Identity) error {
+	return st.session.With(func(id *identity.Keys) error {
 		v, err := st.read(id)
 		if err != nil {
 			return err
@@ -157,7 +156,7 @@ func (st *Store) write(modify func(v *vault.Vault) error) error {
 		if err := modify(v); err != nil {
 			return err
 		}
-		if err := vault.Write(st.path, id, v); err != nil {
+		if err := vault.Write(st.path, id.Recipient(), v); err != nil {
 			st.log.Error("vault write failed", "path", st.path, "err", err)
 			return err
 		}
@@ -165,8 +164,8 @@ func (st *Store) write(modify func(v *vault.Vault) error) error {
 	})
 }
 
-func (st *Store) read(id *age.X25519Identity) (*vault.Vault, error) {
-	v, err := vault.Read(st.path, id)
+func (st *Store) read(id *identity.Keys) (*vault.Vault, error) {
+	v, err := vault.Read(st.path, id.Identities()...)
 	if err != nil {
 		st.log.Error("vault read failed", "path", st.path, "err", err)
 		return nil, err

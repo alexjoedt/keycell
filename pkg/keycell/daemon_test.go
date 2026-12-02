@@ -45,7 +45,7 @@ func newTestDaemon(dataDir, sockDir string) (*testDaemon, func() error, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := vault.Write(filepath.Join(dataDir, vault.File), id, vault.New()); err != nil {
+	if err := vault.Write(filepath.Join(dataDir, vault.File), id.Recipient(), vault.New()); err != nil {
 		return nil, nil, err
 	}
 

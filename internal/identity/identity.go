@@ -1,8 +1,10 @@
-// Package identity manages the X25519 identity the vault is encrypted to.
+// Package identity manages the age identity the vault is encrypted to.
 // On disk it is either identity.age (passphrase-protected, the default) or
-// identity.txt (plain). In memory and on the wire it is the age secret key
-// string ("AGE-SECRET-KEY-1...") as bytes; the daemon never learns which
-// form protected it (ADR 0007).
+// identity.txt (plain). In memory and on the wire it is one or more age
+// secret keys, one per line, as bytes; the daemon never learns which form
+// protected it (ADR 0007). New identities are post-quantum
+// ("AGE-SECRET-KEY-PQ-1...", ML-KEM-768 + X25519); X25519 keys
+// ("AGE-SECRET-KEY-1...") still parse so older vaults keep opening.
 package identity
 
 import (
@@ -14,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	"filippo.io/age"
 
@@ -46,27 +49,79 @@ var (
 	ErrNotFound = errors.New("identity: no identity file")
 	// ErrAmbiguous: both identity files exist; an aborted form change.
 	ErrAmbiguous = errors.New("identity: both identity.age and identity.txt exist")
-	// ErrMalformed: the file content is not an age X25519 secret key.
+	// ErrMalformed: the content is not a list of age secret keys.
 	ErrMalformed = errors.New("identity: malformed secret key")
 )
 
-// Generate creates a new identity and returns its encoded form.
+const prefixHybrid = "AGE-SECRET-KEY-PQ-1"
+
+// Keys is a parsed identity. Every key decrypts; the vault is encrypted
+// to the first one only. Older keys stay after a migration so backups of
+// the vault made before it keep opening.
+type Keys struct {
+	ids         []age.Identity
+	recipient   age.Recipient
+	postQuantum bool
+}
+
+// Identities returns all keys, the primary one first.
+func (k *Keys) Identities() []age.Identity { return k.ids }
+
+// Recipient is the public key of the primary key.
+func (k *Keys) Recipient() age.Recipient { return k.recipient }
+
+// PostQuantum reports whether the primary key is a hybrid ML-KEM-768 +
+// X25519 key.
+func (k *Keys) PostQuantum() bool { return k.postQuantum }
+
+// Generate creates a new post-quantum identity and returns its encoded
+// form.
 func Generate() ([]byte, error) {
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateHybridIdentity()
 	if err != nil {
 		return nil, fmt.Errorf("identity: generate: %w", err)
 	}
 	return []byte(id.String()), nil
 }
 
-// Parse turns encoded bytes into an age identity for encrypting and
-// decrypting the vault. The input is not retained.
-func Parse(encoded []byte) (*age.X25519Identity, error) {
-	id, err := age.ParseX25519Identity(string(bytes.TrimSpace(encoded)))
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrMalformed, err)
+// Parse turns encoded bytes, one secret key per line with blank lines
+// ignored, into the keys for encrypting and decrypting the vault. The
+// input is not retained.
+func Parse(encoded []byte) (*Keys, error) {
+	var k Keys
+	for line := range bytes.Lines(encoded) {
+		line = bytes.TrimSpace(line)
+		if len(line) == 0 {
+			continue
+		}
+		id, r, pq, err := parseKey(string(line))
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrMalformed, err)
+		}
+		if k.ids == nil {
+			k.recipient, k.postQuantum = r, pq
+		}
+		k.ids = append(k.ids, id)
 	}
-	return id, nil
+	if k.ids == nil {
+		return nil, fmt.Errorf("%w: no key", ErrMalformed)
+	}
+	return &k, nil
+}
+
+func parseKey(s string) (age.Identity, age.Recipient, bool, error) {
+	if strings.HasPrefix(s, prefixHybrid) {
+		id, err := age.ParseHybridIdentity(s)
+		if err != nil {
+			return nil, nil, false, err
+		}
+		return id, id.Recipient(), true, nil
+	}
+	id, err := age.ParseX25519Identity(s)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	return id, id.Recipient(), false, nil
 }
 
 // WriteEncrypted stores the identity passphrase-protected at path.

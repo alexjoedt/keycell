@@ -97,7 +97,7 @@ Other languages talk NDJSON over the Unix socket; the methods, error codes and a
 
 ## Threat model
 
-keycell protects secrets at rest. The vault is a single `vault.age`, encrypted to an X25519 identity; the identity lives in `identity.age`, encrypted with your passphrase (age's scrypt recipient). Both files together are useless without the passphrase, so they can sit in a backup, a synced directory or on a lost laptop. No plaintext secret is ever written to disk by keycell.
+keycell protects secrets at rest. The vault is a single `vault.age`, encrypted to a post-quantum age identity (hybrid ML-KEM-768 + X25519, so ciphertext recorded today stays safe against a future quantum computer); vaults from before that switch still open and move over with `keycell migrate`; the identity lives in `identity.age`, encrypted with your passphrase (age's scrypt recipient). Both files together are useless without the passphrase, so they can sit in a backup, a synced directory or on a lost laptop. No plaintext secret is ever written to disk by keycell.
 
 It does not protect a running, unlocked daemon from your own user. Anything that runs as your UID can connect to the socket and call `get`; anything that can `ptrace` the daemon or read `/proc/<pid>/mem`, and of course root, can take the identity from memory and decrypt the vault. A compromised machine is out of scope. In that respect keycell is like ssh-agent or a desktop keyring: the boundary is the user, not the process. What it does within that boundary:
 

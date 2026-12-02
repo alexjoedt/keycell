@@ -21,7 +21,7 @@ The data directory comes from the same configuration (`data_dir`, `KEYCELL_DATA_
 keycell init [--no-passphrase]
 ```
 
-Creates the data directory, a fresh X25519 identity and an empty vault. By default the identity is written to `identity.age`, protected by a passphrase that is prompted for twice at the terminal. `--no-passphrase` writes it unencrypted to `identity.txt` instead, for headless machines; every command that sees this form prints a warning on stderr. A directory that already holds an identity is left alone.
+Creates the data directory, a fresh post-quantum identity (age hybrid key, ML-KEM-768 + X25519) and an empty vault. By default the identity is written to `identity.age`, protected by a passphrase that is prompted for twice at the terminal. `--no-passphrase` writes it unencrypted to `identity.txt` instead, for headless machines; every command that sees this form prints a warning on stderr. A directory that already holds an identity is left alone.
 
 ```
 $ keycell init --no-passphrase
@@ -39,7 +39,7 @@ keycell: identity: directory already initialized
 keycell unlock [--for <duration>]
 ```
 
-Loads the identity into the daemon. With `identity.age` the passphrase is prompted for at the terminal, three attempts; with `identity.txt` there is no prompt. `--for` overrides the daemon's auto-lock for this session (`30m`, `2h`; `0` disables it until `lock`). An already unlocked daemon is left as it is, the remaining time is reported. Prints the resulting lock state.
+Loads the identity into the daemon. With `identity.age` the passphrase is prompted for at the terminal, three attempts; with `identity.txt` there is no prompt. `--for` overrides the daemon's auto-lock for this session (`30m`, `2h`; `0` disables it until `lock`). An already unlocked daemon is left as it is, the remaining time is reported. Prints the resulting lock state. An identity that is not post-quantum yet still unlocks, with a hint on stderr to run `migrate`.
 
 ```
 $ keycell unlock
@@ -212,6 +212,25 @@ $ keycell passphrase --remove
 keycell: identity is not passphrase-protected
 ```
 
+### `migrate`
+
+```
+keycell migrate
+```
+
+Switches an identity created before keycell used post-quantum keys (X25519 only) to a hybrid ML-KEM-768 + X25519 key and re-encrypts the vault to it. The new key is put in front of the old one in the identity file; the vault is encrypted to the new key only, the old key stays so that `vault.age.bak` and older backups of the vault still open. The identity file keeps its form and passphrase (prompted for at the terminal, three attempts). An unlocked daemon is locked for the rewrite and unlocked again with the new identity for its remaining auto-lock time. A daemon that someone else unlocked during the rewrite gets the new identity as well. The identity is written before the vault; after an abort both stay readable and running `migrate` again finishes the job. On an identity that is already post-quantum it changes nothing.
+
+```
+$ keycell migrate
+Passphrase:
+migrated to a post-quantum identity (ML-KEM-768 + X25519); the old key is kept for older backups
+daemon: unlocked, locks in 7h12m
+$ keycell migrate
+Passphrase:
+already post-quantum
+daemon: unlocked, locks in 7h12m
+```
+
 ### `exec`
 
 ```
@@ -310,6 +329,7 @@ Every message goes to stderr and starts with `keycell:`. The fixed ones scripts 
 | `keycell: store: empty value` | Nothing on stdin, or an empty prompt answer. |
 | `keycell: store: <name> already exists` | `--no-overwrite` hit an existing name. |
 | `keycell: no identity, run 'keycell init'` | `unlock` or `passphrase` before `init`. |
+| `keycell: another keycell command is changing the identity, try again` | `init`, `passphrase` or `migrate` while another one of them is writing the identity. Run it again when the other one has finished. |
 | `keycell: delete: not found: <name>` | Per missing name; the command still exits 1 at the end. |
 | `keycell: import: skipped, already exists: <name>` | Per skipped name with `--no-overwrite`; exit stays 0. |
 | `keycell: git-credential: ambiguous match: <name>, <name>` | `get`, exit 1. `store` and `erase` append `, nothing stored` or `, nothing erased` and exit 0. |

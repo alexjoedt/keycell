@@ -11,8 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"filippo.io/age"
-
 	"github.com/alexjoedt/keycell/internal/identity"
 	"github.com/alexjoedt/keycell/internal/secmem"
 )
@@ -42,7 +40,7 @@ type Session struct {
 
 	mu      sync.RWMutex
 	buf     *secmem.Buffer
-	id      *age.X25519Identity
+	id      *identity.Keys
 	timer   timer
 	locksAt time.Time
 	gen     uint64
@@ -59,7 +57,7 @@ func NewSession(log *slog.Logger, defaultFor time.Duration) *Session {
 	}
 }
 
-// Unlock parses encoded (an "AGE-SECRET-KEY-1..." line), moves it into
+// Unlock parses encoded (age secret keys, one per line), moves it into
 // locked memory and arms auto-lock. lockAfter nil means the configured
 // default, 0 disables auto-lock for this session. The input is zeroed
 // whether or not it parses. Unlocking an unlocked session replaces the
@@ -145,7 +143,7 @@ func (s *Session) Status() (locked bool, locksAt time.Time) {
 
 // With runs fn with the identity under a read lock, so a concurrent Lock
 // waits until fn returns. It returns ErrLocked while locked.
-func (s *Session) With(fn func(id *age.X25519Identity) error) error {
+func (s *Session) With(fn func(id *identity.Keys) error) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if s.id == nil {

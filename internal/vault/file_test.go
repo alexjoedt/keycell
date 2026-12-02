@@ -20,9 +20,9 @@ func testVault(t *testing.T) *Vault {
 	return v
 }
 
-func testIdentity(t *testing.T) *age.X25519Identity {
+func testIdentity(t *testing.T) *age.HybridIdentity {
 	t.Helper()
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestReadWrite(t *testing.T) {
 	id := testIdentity(t)
 	path := filepath.Join(t.TempDir(), File)
 
-	if err := Write(path, id, testVault(t)); err != nil {
+	if err := Write(path, id.Recipient(), testVault(t)); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(path)
@@ -68,12 +68,12 @@ func TestWriteBackup(t *testing.T) {
 	path := filepath.Join(t.TempDir(), File)
 
 	first := testVault(t)
-	if err := Write(path, id, first); err != nil {
+	if err := Write(path, id.Recipient(), first); err != nil {
 		t.Fatal(err)
 	}
 	second := testVault(t)
 	second.Secrets["github/token"].Value = []byte("rotated")
-	if err := Write(path, id, second); err != nil {
+	if err := Write(path, id.Recipient(), second); err != nil {
 		t.Fatal(err)
 	}
 
@@ -97,7 +97,7 @@ func TestWriteAbort(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, File)
 
-	if err := Write(path, id, testVault(t)); err != nil {
+	if err := Write(path, id.Recipient(), testVault(t)); err != nil {
 		t.Fatal(err)
 	}
 	before, err := os.ReadFile(path)
@@ -110,7 +110,7 @@ func TestWriteAbort(t *testing.T) {
 
 	second := testVault(t)
 	second.Secrets["github/token"].Value = []byte("rotated")
-	if err := Write(path, id, second); err == nil {
+	if err := Write(path, id.Recipient(), second); err == nil {
 		t.Fatal("write succeeded, want injected failure")
 	}
 
@@ -137,7 +137,7 @@ func TestWriteAbort(t *testing.T) {
 func TestEmergencyPath(t *testing.T) {
 	id := testIdentity(t)
 	path := filepath.Join(t.TempDir(), File)
-	if err := Write(path, id, testVault(t)); err != nil {
+	if err := Write(path, id.Recipient(), testVault(t)); err != nil {
 		t.Fatal(err)
 	}
 

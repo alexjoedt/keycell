@@ -19,15 +19,16 @@ const File = "vault.age"
 // ErrWrongIdentity: the file is not encrypted to the given identity.
 var ErrWrongIdentity = errors.New("vault: file does not match identity")
 
-// Read decrypts the vault at path with id. The plaintext buffer is wiped
-// before returning; the values inside the result are the caller's to Wipe.
-func Read(path string, id *age.X25519Identity) (*Vault, error) {
+// Read decrypts the vault at path with any of ids. The plaintext buffer
+// is wiped before returning; the values inside the result are the
+// caller's to Wipe.
+func Read(path string, ids ...age.Identity) (*Vault, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("vault: %w", err)
 	}
 	defer f.Close()
-	r, err := age.Decrypt(f, id)
+	r, err := age.Decrypt(f, ids...)
 	if err != nil {
 		if _, ok := errors.AsType[*age.NoIdentityMatchError](err); ok {
 			return nil, ErrWrongIdentity
@@ -42,16 +43,16 @@ func Read(path string, id *age.X25519Identity) (*Vault, error) {
 	return Decode(plain)
 }
 
-// Write encrypts v to id and replaces path atomically, keeping the
+// Write encrypts v to r and replaces path atomically, keeping the
 // previous file as path+".bak". On failure the old file is untouched.
-func Write(path string, id *age.X25519Identity, v *Vault) error {
+func Write(path string, r age.Recipient, v *Vault) error {
 	plain, err := Encode(v)
 	if err != nil {
 		return err
 	}
 	defer wipe(plain)
 	var enc bytes.Buffer
-	w, err := age.Encrypt(&enc, id.Recipient())
+	w, err := age.Encrypt(&enc, r)
 	if err != nil {
 		return fmt.Errorf("vault: encrypt: %w", err)
 	}

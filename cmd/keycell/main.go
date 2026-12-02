@@ -92,6 +92,11 @@ func (a *app) command() *cli.Command {
 				Action: a.passphrase,
 			},
 			{
+				Name:   "migrate",
+				Usage:  "switch the identity to a post-quantum key and re-encrypt the vault to it",
+				Action: a.migrate,
+			},
+			{
 				Name:   "unlock",
 				Usage:  "load the identity into the daemon",
 				Flags:  []cli.Flag{&cli.StringFlag{Name: "for", Usage: "auto-lock after this duration (e.g. 2h, 30m); 0 disables it for this session"}},

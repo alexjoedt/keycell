@@ -21,7 +21,7 @@ func newTestStore(t *testing.T) (*Store, *Session, []byte) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), vault.File)
-	if err := vault.Write(path, id, vault.New()); err != nil {
+	if err := vault.Write(path, id.Recipient(), vault.New()); err != nil {
 		t.Fatal(err)
 	}
 	s, _ := newTestSession(t, 0)

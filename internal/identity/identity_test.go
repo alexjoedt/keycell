@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"filippo.io/age"
 )
 
 func TestMain(m *testing.M) {
@@ -18,18 +20,38 @@ func TestGenerateParse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.HasPrefix(enc, []byte("AGE-SECRET-KEY-1")) {
+	if !bytes.HasPrefix(enc, []byte(prefixHybrid)) {
 		t.Fatalf("unexpected encoding %q", enc)
 	}
 	id, err := Parse(enc)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id.String() != string(enc) {
-		t.Fatal("parse changed the key")
+	if !id.PostQuantum() || len(id.Identities()) != 1 {
+		t.Fatalf("pq=%v keys=%d", id.PostQuantum(), len(id.Identities()))
 	}
-	if _, err := Parse([]byte("AGE-SECRET-KEY-1nope")); !errors.Is(err, ErrMalformed) {
-		t.Fatalf("got %v, want ErrMalformed", err)
+	if _, ok := id.Recipient().(*age.HybridRecipient); !ok {
+		t.Fatalf("recipient %T", id.Recipient())
+	}
+
+	legacy, err := age.GenerateX25519Identity() //nolint:staticcheck // legacy key on purpose
+	must(t, err)
+	old, err := Parse([]byte(legacy.String() + "\n"))
+	must(t, err)
+	if old.PostQuantum() {
+		t.Fatal("X25519 key reported as post-quantum")
+	}
+
+	multi, err := Parse([]byte(string(enc) + "\n\n" + legacy.String() + "\n"))
+	must(t, err)
+	if !multi.PostQuantum() || len(multi.Identities()) != 2 {
+		t.Fatalf("pq=%v keys=%d", multi.PostQuantum(), len(multi.Identities()))
+	}
+
+	for _, bad := range []string{"AGE-SECRET-KEY-1nope", "AGE-SECRET-KEY-PQ-1nope", "", "\n \n", string(enc) + "\njunk"} {
+		if _, err := Parse([]byte(bad)); !errors.Is(err, ErrMalformed) {
+			t.Errorf("Parse(%q) = %v, want ErrMalformed", bad, err)
+		}
 	}
 }
 
