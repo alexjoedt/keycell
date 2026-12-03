@@ -17,6 +17,7 @@ import (
 
 	"github.com/alexjoedt/log"
 
+	"github.com/alexjoedt/keycell/internal/buildinfo"
 	"github.com/alexjoedt/keycell/internal/config"
 	"github.com/alexjoedt/keycell/internal/daemon"
 	"github.com/alexjoedt/keycell/internal/secmem"
@@ -25,12 +26,12 @@ import (
 
 func main() {
 	hardenErr := secmem.Harden()
-	os.Exit(run(os.Args[1:], os.Getenv, os.Stderr, hardenErr))
+	os.Exit(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr, hardenErr))
 }
 
 // run is main without the process-global parts: Harden has already
 // been called, its result comes in as hardenErr.
-func run(args []string, env func(string) string, stderr io.Writer, hardenErr error) int {
+func run(args []string, env func(string) string, stdout, stderr io.Writer, hardenErr error) int {
 	fs := flag.NewFlagSet("keycelld", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	configPath := fs.String("config", "", "config file (default $XDG_CONFIG_HOME/keycell/config.json)")
@@ -38,11 +39,20 @@ func run(args []string, env func(string) string, stderr io.Writer, hardenErr err
 	fs.String("socket", "", "socket path (default $XDG_RUNTIME_DIR/keycell/keycell.sock)")
 	fs.String("auto-lock", "", "lock after this duration, 0 disables (default 8h)")
 	fs.String("log-level", "", "trace, debug, info, warn or error (default info)")
+	showVersion := fs.Bool("version", false, "print version, revision and build date, then exit")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
 		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintf(stderr, "keycelld: unexpected argument %q\n", fs.Arg(0))
+		return 2
+	}
+	if *showVersion {
+		fmt.Fprint(stdout, buildinfo.Get())
+		return 0
 	}
 
 	var flags config.Flags

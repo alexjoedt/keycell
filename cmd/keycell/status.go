@@ -13,9 +13,10 @@ import (
 )
 
 // status prints what the user can check by hand: the socket, the
-// identity form on disk (the daemon does not know it, ADR 0007) and the
-// daemon's lock state. A daemon that is not running is reported on
-// stdout after the other two lines and ends with exit 1.
+// identity form on disk (the daemon does not know it, ADR 0007), the
+// daemon's lock state and the build the daemon runs. A daemon that is
+// not running is reported on stdout after the first two lines and ends
+// with exit 1.
 func (a *app) status(ctx context.Context, cmd *cli.Command) error {
 	if err := noArgs(cmd); err != nil {
 		return err
@@ -32,7 +33,17 @@ func (a *app) status(ctx context.Context, cmd *cli.Command) error {
 		return exitError(err)
 	}
 	fmt.Fprintf(a.stdout, "daemon:   %s\n", lockState(st, time.Now()))
+	if st.Version != "" {
+		fmt.Fprintf(a.stdout, "keycelld: %s\n", daemonBuild(st))
+	}
 	return nil
+}
+
+func daemonBuild(st keycell.Status) string {
+	if st.Revision == "" {
+		return st.Version
+	}
+	return st.Version + " (" + st.Revision + ")"
 }
 
 func (a *app) daemonStatus(ctx context.Context) (keycell.Status, error) {

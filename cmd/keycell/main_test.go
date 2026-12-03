@@ -130,7 +130,7 @@ func TestStatus(t *testing.T) {
 	if code != 0 || errOut != "" {
 		t.Fatalf("exit %d, stderr %q", code, errOut)
 	}
-	for _, want := range []string{"socket:   " + d.socket, "identity: UNENCRYPTED", "daemon:   locked"} {
+	for _, want := range []string{"socket:   " + d.socket, "identity: UNENCRYPTED", "daemon:   locked", "keycelld: dev"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("stdout missing %q:\n%s", want, out)
 		}
@@ -226,5 +226,35 @@ func TestFormatRemaining(t *testing.T) {
 		if got := formatRemaining(tt.d); got != tt.want {
 			t.Errorf("%v: got %q, want %q", tt.d, got, tt.want)
 		}
+	}
+}
+
+func TestVersion(t *testing.T) {
+	code, out, errOut := execCLI(t, filepath.Join(t.TempDir(), "keycell.sock"), t.TempDir(), nil, "version")
+	if code != 0 || errOut != "" {
+		t.Fatalf("exit %d, stderr %q", code, errOut)
+	}
+	if !strings.HasPrefix(out, "version:  dev\n") {
+		t.Errorf("stdout:\n%s", out)
+	}
+
+	var stdout, stderr bytes.Buffer
+	code = run(context.Background(), []string{"keycell", "version"}, func(string) string { return "" },
+		strings.NewReader(""), &stdout, &stderr, nil, nil)
+	if code != 0 || stdout.String() != out {
+		t.Errorf("empty environment: exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = run(context.Background(), []string{"keycell", "--version"}, func(string) string { return "" },
+		strings.NewReader(""), &stdout, &stderr, nil, nil)
+	if code != 0 || stdout.String() != out {
+		t.Errorf("--version: exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+
+	code, _, errOut = execCLI(t, filepath.Join(t.TempDir(), "keycell.sock"), t.TempDir(), nil, "version", "extra")
+	if code != 2 || !strings.Contains(errOut, "version takes no arguments") {
+		t.Errorf("exit %d, stderr %q", code, errOut)
 	}
 }

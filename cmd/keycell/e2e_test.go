@@ -37,6 +37,27 @@ func buildBinaries(t *testing.T) (keycell, keycelld string) {
 	return filepath.Join(dir, "keycell"), filepath.Join(dir, "keycelld")
 }
 
+// daemonBuildLine is the status line for the built keycelld, derived
+// from its --version output: go build stamps a revision that depends on
+// the working tree.
+func daemonBuildLine(t *testing.T, bin string) string {
+	t.Helper()
+	out, err := exec.Command(bin, "--version").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var version, revision string
+	for line := range strings.SplitSeq(string(out), "\n") {
+		if v, ok := strings.CutPrefix(line, "version:  "); ok {
+			version = v
+		}
+		if v, ok := strings.CutPrefix(line, "revision: "); ok {
+			revision = " (" + v + ")"
+		}
+	}
+	return "keycelld: " + version + revision + "\n"
+}
+
 // startDaemonProcess runs keycelld with temporary paths and returns
 // once the socket accepts connections. The process is stopped with
 // SIGTERM at cleanup unless the test stopped it already.
@@ -148,8 +169,9 @@ func TestEndToEnd(t *testing.T) {
 	}
 	e.expectIn(encrypted, "", 1, "", "keycell: no TTY for passphrase prompt", "unlock")
 
-	e.expect(0, "socket:   "+socket+"\nidentity: UNENCRYPTED\ndaemon:   locked\n", "", "status")
-	e.expectIn(encrypted, "", 0, "socket:   "+socket+"\nidentity: passphrase-protected\ndaemon:   locked\n", "", "status")
+	build := daemonBuildLine(t, daemonBin)
+	e.expect(0, "socket:   "+socket+"\nidentity: UNENCRYPTED\ndaemon:   locked\n"+build, "", "status")
+	e.expectIn(encrypted, "", 0, "socket:   "+socket+"\nidentity: passphrase-protected\ndaemon:   locked\n"+build, "", "status")
 
 	if err := daemon.Process.Signal(syscall.SIGTERM); err != nil {
 		t.Fatal(err)

@@ -10,6 +10,7 @@ keycell [--config <file>] [--socket <path>] <command> [options] [args]
 |---|---|
 | `--config <file>` | Configuration file, default `$XDG_CONFIG_HOME/keycell/config.json`. |
 | `--socket <path>` | Daemon socket, default `$XDG_RUNTIME_DIR/keycell/keycell.sock`. Beats `KEYCELL_SOCKET` and the file. |
+| `--version` | Prints what [`version`](#version) prints and exits. |
 
 The data directory comes from the same configuration (`data_dir`, `KEYCELL_DATA_DIR`), the CLI has no flag for it.
 
@@ -64,17 +65,33 @@ Drops the identity from the daemon. Silent on success, also when the daemon was 
 keycell status
 ```
 
-Three lines: the socket path, the identity form on disk (`passphrase-protected`, `UNENCRYPTED`, `none, run 'keycell init'`) and the daemon's lock state. A daemon that is not running is reported on the third line and the command exits 1, so `keycell status` doubles as a health check.
+Four lines: the socket path, the identity form on disk (`passphrase-protected`, `UNENCRYPTED`, `none, run 'keycell init'`), the daemon's lock state and the version and revision of the running daemon. The last line shows whether the daemon is still an older build than the `keycell version` you installed; it is missing for a daemon too old to report it. A daemon that is not running is reported on the third line and the command exits 1, so `keycell status` doubles as a health check.
 
 ```
 $ keycell status
 socket:   /run/user/1000/keycell/keycell.sock
 identity: UNENCRYPTED
 daemon:   unlocked, locks in 8h0m
+keycelld: v0.1.0 (40450be)
 $ keycell status
 socket:   /run/user/1000/keycell/keycell.sock
 identity: passphrase-protected
 daemon:   not running, run 'systemctl --user start keycell'
+```
+
+### `version`
+
+```
+keycell version
+```
+
+Prints the version, and the revision and build date when the build recorded them. `make build` stamps the commit date for a clean tree and the time of the build for one with uncommitted changes. Needs neither the daemon nor a resolvable socket path. `keycell --version` and `keycelld --version` print the same and exit.
+
+```
+$ keycell version
+version:  v0.1.0
+revision: 40450be
+built:    2026-12-03T07:00:00Z
 ```
 
 ### `store`

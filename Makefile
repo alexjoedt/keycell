@@ -1,6 +1,20 @@
 BINDIR ?= $(HOME)/.local/bin
 UNITDIR ?= $(HOME)/.config/systemd/user
 
+# VERSION is the semver tag on HEAD, "dev" without one or with uncommitted changes.
+DIRTY := $(shell test -n "$$(git status --porcelain 2>/dev/null)" && echo -dirty)
+REVISION := $(shell git rev-parse --short=7 HEAD 2>/dev/null)$(DIRTY)
+VERSION := $(if $(DIRTY),dev,$(shell git describe --tags --exact-match --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || echo dev))
+# BUILD_DATE is the commit date on a clean tree, so rebuilding a commit stamps the same value.
+DATE_FMT := %Y-%m-%dT%H:%M:%SZ
+ifeq ($(DIRTY),)
+BUILD_DATE := $(shell TZ=UTC git log -1 --date=format-local:$(DATE_FMT) --format=%cd 2>/dev/null || date -u +$(DATE_FMT))
+else
+BUILD_DATE := $(shell date -u +$(DATE_FMT))
+endif
+BUILDINFO := github.com/alexjoedt/keycell/internal/buildinfo
+LDFLAGS := -s -X $(BUILDINFO).version=$(VERSION) -X $(BUILDINFO).revision=$(REVISION) -X $(BUILDINFO).date=$(BUILD_DATE)
+
 ## help: print this help message
 .PHONY: help
 help:
@@ -34,7 +48,7 @@ audit: lint
 .PHONY: build
 build:
 	go mod verify
-	go build -ldflags='-s' -o=./bin/ ./cmd/...
+	go build -ldflags='$(LDFLAGS)' -o=./bin/ ./cmd/...
 
 ## install: build and install the three binaries into ~/.local/bin (BINDIR)
 .PHONY: install

@@ -16,6 +16,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/alexjoedt/keycell/internal/buildinfo"
 	"github.com/alexjoedt/keycell/internal/identity"
 	"github.com/alexjoedt/keycell/internal/protocol"
 	"github.com/alexjoedt/keycell/internal/vault"
@@ -65,6 +66,7 @@ type Server struct {
 	log     *slog.Logger
 	peerUID func(*net.UnixConn) (uint32, error)
 	uid     uint32
+	build   buildinfo.Info
 
 	mu       sync.Mutex
 	conns    map[net.Conn]struct{}
@@ -80,6 +82,7 @@ func NewServer(session *Session, store *Store, log *slog.Logger) *Server {
 		log:     log,
 		peerUID: peerUID,
 		uid:     uint32(os.Getuid()),
+		build:   buildinfo.Get(),
 		conns:   map[net.Conn]struct{}{},
 	}
 }
@@ -206,7 +209,12 @@ func (s *Server) call(req *protocol.Request) (any, error) {
 	switch req.Method {
 	case protocol.MethodStatus:
 		locked, at := s.session.Status()
-		res := protocol.StatusResult{Protocol: protocol.Version, Locked: locked}
+		res := protocol.StatusResult{
+			Protocol: protocol.Version,
+			Locked:   locked,
+			Version:  s.build.Version,
+			Revision: s.build.Revision,
+		}
 		if !at.IsZero() {
 			res.LocksAt = &at
 		}

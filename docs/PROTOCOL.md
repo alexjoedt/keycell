@@ -39,10 +39,10 @@ Params: none. Always allowed, also while locked.
 
 ```
 → {"id":1,"method":"status"}
-← {"id":1,"result":{"protocol":1,"locked":false,"locks_at":"2026-09-20T20:00:00Z"}}
+← {"id":1,"result":{"protocol":1,"locked":false,"locks_at":"2026-09-20T20:00:00Z","version":"v0.1.0","revision":"40450be"}}
 ```
 
-`protocol` is the protocol version this daemon speaks. `locks_at` is present while unlocked with auto-lock active; absent when locked or when auto-lock is off.
+`protocol` is the protocol version this daemon speaks. `locks_at` is present while unlocked with auto-lock active; absent when locked or when auto-lock is off. `version` and `revision` are the daemon's build as `keycelld --version` prints it; `revision` is absent when the build recorded none, and a daemon older than the two fields sends neither.
 
 ### `unlock`
 

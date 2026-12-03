@@ -12,6 +12,7 @@ import (
 
 	"github.com/urfave/cli/v3"
 
+	"github.com/alexjoedt/keycell/internal/buildinfo"
 	"github.com/alexjoedt/keycell/internal/config"
 	"github.com/alexjoedt/keycell/internal/secmem"
 	"github.com/alexjoedt/keycell/internal/tty"
@@ -63,10 +64,25 @@ func run(ctx context.Context, args []string, env func(string) string, stdin io.R
 	}
 }
 
+// --version prints what the version command prints; urfave handles the
+// flag before the Before hook, so it needs no config either.
+func init() {
+	cli.VersionFlag = &cli.BoolFlag{
+		Name:        "version",
+		Usage:       "print version, revision and build date, then exit",
+		HideDefault: true,
+		Local:       true,
+	}
+	cli.VersionPrinter = func(cmd *cli.Command) {
+		fmt.Fprint(cmd.Root().Writer, buildinfo.Get())
+	}
+}
+
 func (a *app) command() *cli.Command {
 	return &cli.Command{
 		Name:      "keycell",
 		Usage:     "secrets for git, docker and your shell from an age-encrypted vault",
+		Version:   buildinfo.Get().Version,
 		Reader:    a.stdin,
 		Writer:    a.stdout,
 		ErrWriter: a.stderr,
@@ -112,6 +128,11 @@ func (a *app) command() *cli.Command {
 				Usage:  "drop the identity from the daemon",
 				Action: a.lock,
 			},
+			{
+				Name:   "version",
+				Usage:  "show version, revision and build date",
+				Action: a.version,
+			},
 		}, append(append(a.secretCommands(), a.transferCommands()...), append(a.gitCredentialCommands(), a.execCommands()...)...)...),
 	}
 }
@@ -119,6 +140,11 @@ func (a *app) command() *cli.Command {
 // loadConfig resolves the four config values with flag > env > file >
 // default; the CLI only overrides the socket.
 func (a *app) loadConfig(ctx context.Context, cmd *cli.Command) (context.Context, error) {
+	// version must answer where no socket path resolves, e.g. without
+	// XDG_RUNTIME_DIR.
+	if cmd.Args().First() == "version" {
+		return ctx, nil
+	}
 	var flags config.Flags
 	if cmd.IsSet("socket") {
 		s := cmd.String("socket")
@@ -139,6 +165,14 @@ func (a *app) root(_ context.Context, cmd *cli.Command) error {
 		return cli.Exit(fmt.Sprintf("keycell: unknown command %q", cmd.Args().First()), 2)
 	}
 	return cli.ShowRootCommandHelp(cmd)
+}
+
+func (a *app) version(_ context.Context, cmd *cli.Command) error {
+	if err := noArgs(cmd); err != nil {
+		return err
+	}
+	fmt.Fprint(a.stdout, buildinfo.Get())
+	return nil
 }
 
 func usageError(_ context.Context, _ *cli.Command, err error, _ bool) error {

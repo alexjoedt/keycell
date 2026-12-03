@@ -122,11 +122,14 @@ type UnlockParams struct {
 }
 
 // StatusResult describes the daemon. LocksAt is set while unlocked with
-// auto-lock active.
+// auto-lock active. Version and Revision are the daemon's build; a
+// daemon older than the fields sends neither.
 type StatusResult struct {
 	Protocol int        `json:"protocol"`
 	Locked   bool       `json:"locked"`
 	LocksAt  *time.Time `json:"locks_at,omitempty"`
+	Version  string     `json:"version,omitempty"`
+	Revision string     `json:"revision,omitempty"`
 }
 
 // Empty is the result of store, delete, unlock and lock, and the params

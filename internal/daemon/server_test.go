@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexjoedt/keycell/internal/buildinfo"
 	"github.com/alexjoedt/keycell/internal/identity"
 	"github.com/alexjoedt/keycell/internal/vault"
 )
@@ -96,8 +97,12 @@ func TestServeAllMethods(t *testing.T) {
 	b64 := base64.StdEncoding.EncodeToString
 
 	m := c.call(`{"id":1,"method":"status"}`)
-	if res := m["result"].(map[string]any); code(m) != "ok" || res["locked"] != true || res["protocol"] != float64(1) || m["id"] != float64(1) {
+	res := m["result"].(map[string]any)
+	if code(m) != "ok" || res["locked"] != true || res["protocol"] != float64(1) || m["id"] != float64(1) {
 		t.Fatalf("status: %v", m)
+	}
+	if res["version"] != buildinfo.Get().Version {
+		t.Errorf("status version: %v", res["version"])
 	}
 	for _, line := range []string{
 		`{"id":2,"method":"get","params":{"name":"x"}}`,

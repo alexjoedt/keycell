@@ -121,3 +121,11 @@ func TestBinaryRejectsBadConfig(t *testing.T) {
 		t.Fatalf("got %v, %q", err, out)
 	}
 }
+
+func TestRunRejectsPositionalArguments(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"version"}, func(string) string { return "" }, &stdout, &stderr, nil)
+	if code != 2 || stdout.Len() != 0 || !strings.Contains(stderr.String(), `unexpected argument "version"`) {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+}

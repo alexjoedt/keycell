@@ -55,6 +55,10 @@ type Status struct {
 	// LocksAt ist der Zeitpunkt des nächsten Auto-Lock; Nullwert, wenn
 	// gesperrt oder Auto-Lock deaktiviert.
 	LocksAt time.Time
+	// Version und Revision beschreiben den Build des Daemons; beide
+	// leer bei einem Daemon, der sie noch nicht meldet.
+	Version  string
+	Revision string
 }
 
 // Client spricht mit einem keycelld über dessen Unix-Socket.
@@ -171,7 +175,7 @@ func (c *Client) Status(ctx context.Context) (Status, error) {
 	if err := c.call(ctx, protocol.MethodStatus, protocol.Empty{}, &res); err != nil {
 		return Status{}, err
 	}
-	st := Status{Protocol: res.Protocol, Locked: res.Locked}
+	st := Status{Protocol: res.Protocol, Locked: res.Locked, Version: res.Version, Revision: res.Revision}
 	if res.LocksAt != nil {
 		st.LocksAt = *res.LocksAt
 	}
